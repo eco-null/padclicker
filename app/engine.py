@@ -118,6 +118,8 @@ class Engine(threading.Thread):
         self.last_error = ""
         self.notice = ""
         self._quiet = False
+        self._vpad_warned = False
+        self.mirror = False
         self._fg = ("", "")
         self._fg_next = 0.0
         self._own_exe = os.path.basename(sys.executable).lower()
@@ -264,17 +266,26 @@ class Engine(threading.Thread):
                 self.pads.set_trigger_effect(p["trigger_effect"])
             except Exception:
                 pass
-        if p["vpad"] != self.vpad_kind:
+        self._vpad_warned = False
+        # Mirror mode: the profile sends controller buttons but has no virtual controller chosen. The game then
+        # gets a copy of the connected controller (same family), carrying the user's own input plus ours.
+        self.mirror = p["vpad"] == "none" and model.uses_vpad(p)
+        if self.mirror:
+            ps = bool(self.pads) and any(c.type in (4, 7) for c in self.pads.ctrls.values())  # PS4 / PS5
+            want = "ds4" if ps else "x360"
+        else:
+            want = p["vpad"]
+        if want != self.vpad_kind or (want != "none" and not self.vpad):
             if self.vpad:
                 self.vpad.close()
                 self.vpad = None
             self.vpad_kind = "none"
-            if p["vpad"] != "none" and self.vpad_factory:
+            if want != "none" and self.vpad_factory:
                 try:
                     if self.pads:
-                        self.pads.ignore_new(p["vpad"], 3.0)  # scan existing controllers first, then create
-                    self.vpad = self.vpad_factory(p["vpad"], self._on_vpad_rumble)
-                    self.vpad_kind = p["vpad"]
+                        self.pads.ignore_new(want, 3.0)  # scan existing controllers first, then create
+                    self.vpad = self.vpad_factory(want, self._on_vpad_rumble)
+                    self.vpad_kind = want
                     self.notice = ""
                 except Exception as e:
                     low = str(e).lower()
@@ -285,6 +296,13 @@ class Engine(threading.Thread):
                     else:
                         self.notice = f"Sanal kumanda açılamadı: {e}"
         want_hide = bool(p["hide_pad"])
+        if self.mirror and self.vpad and not want_hide and self.hidhide:
+            from .drivers import installed
+            if installed("hidhide"):
+                want_hide = True  # one controller in the game: hide the real one, keep the copy
+            elif not self.notice:
+                self.notice = ("Oyun iki kumanda görüyor: kendi kumandan ve kopyası. Oyun yalnızca birini dinliyorsa "
+                               "HidHide'ı kur (Ayarlar > Sürücüler).")
         if want_hide != self.hid_on and self.hidhide:
             self.hid_on = want_hide
 
@@ -335,6 +353,12 @@ class Engine(threading.Thread):
             self.mouse_count[code] = n - 1
 
     def _vpad_press(self, c, delta):
+        if delta > 0 and not self.vpad and not self._vpad_warned:
+            # Never fail silently: the game gets nothing while there is no virtual controller.
+            self._vpad_warned = True
+            reason = self.notice or "Sanal kumanda açılamadı (Ayarlar > Sürücüler > ViGEmBus)."
+            self.notice = "Kumanda tuşları oyuna gitmiyor. " + reason
+            self.ui.put(("toast", "Kumanda tuşları gönderilemiyor: durum satırına bak"))
         n = self.vpad_count.get(c, 0) + delta
         if n > 0:
             self.vpad_count[c] = n
@@ -823,13 +847,13 @@ class Engine(threading.Thread):
         hidden |= {c[:2] for c in self.pad_block if c[:2] in ("ls", "rs", "lt", "rt")}
         axes = {k: 0.0 for k in ("lx", "ly", "rx", "ry", "lt", "rt")}
         buttons = set()
-        if p["passthrough"] and self._active():
+        if (p["passthrough"] or self.mirror) and self._active():
             buttons = {b for b in self.pad_held if b in model.PAD_BUTTONS and b not in self.pad_block}
             for stick, keys in (("ls", ("lx", "ly")), ("rs", ("rx", "ry")), ("lt", ("lt",)), ("rt", ("rt",))):
                 if stick not in hidden:
                     for k in keys:
                         axes[k] = self.axes[k]
-        elif p["passthrough"]:
+        elif p["passthrough"] or self.mirror:
             buttons = {b for b in self.pad_held if b in model.PAD_BUTTONS}
             axes.update(self.axes)
         for k, v in vax.items():
@@ -970,7 +994,7 @@ class Engine(threading.Thread):
             "layer": self.layer, "pads": self.pads.names() if self.pads else [],
             "active": {mid for mid, rt in self.rt.items() if rt.active},
             "error": self.last_error, "notice": self.notice,
-            "vpad": model.VPAD_KINDS[self.vpad_kind] if self.vpad else "", "hid": self.hid_on,
+            "vpad": model.VPAD_KINDS[self.vpad_kind] if self.vpad else "", "hid": self.hid_on, "mirror": self.mirror,
             "fg": self._fg[1],
         }
 

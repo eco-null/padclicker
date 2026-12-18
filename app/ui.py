@@ -54,7 +54,7 @@ class App:
         if notice:
             self.say(notice, 15)
         root.title(model.APP)
-        root.geometry("1240x720")
+        root.geometry("1240x760")
         root.minsize(1080, 620)
         ico = drivers.resource("padclicker.ico")
         if ico.exists():
@@ -368,7 +368,7 @@ class App:
         box.pack(side="left")
         ttk.Button(rr, text="Kaldır", command=self._remove_app).pack(side="left", padx=(6, 0), anchor="n")
         hint(col, "Bu uygulamalardan biri öndeyken profil kendiliğinden etkinleşir; diğer uygulamalarda "
-                  "eşlemeler bekler. Açık pencerelerden seçebilir ya da exe adını yazabilirsin.", wrap=560, pady=(6, 0))
+                  "eşlemeler bekler. Açık pencerelerden seçebilir ya da exe adını yazabilirsin.", wrap=720, pady=(6, 0))
 
         col = line("Pencere başlığı")
         rr = row(col)
@@ -391,6 +391,8 @@ class App:
         col = line("Gerçek kumanda")
         ttk.Checkbutton(col, text="Oyundan gizle (oyun yalnızca sanal kumandayı görür; HidHide gerekir)",
                         variable=self.pb["hide"], style="Card.TCheckbutton").pack(anchor="w", pady=(3, 0))
+        hint(col, "Otomatik: kumanda tuşu gönderen bir eşleme varsa bağlı kumandanın kopyası açılır; HidHide "
+                  "kuruluysa gerçek kumanda kendiliğinden gizlenir.", wrap=720, pady=(4, 0))
 
         col = line("Kumanda ışığı")
         rr = row(col)
@@ -820,7 +822,7 @@ class App:
                 self.lbl_listen.configure(text="● Etkin", style="On.TLabel")
             parts = [f"Profil: {s['profile']}", model.LAYERS[s["layer"]]]
             if s["vpad"]:
-                parts.append("Sanal kumanda: " + s["vpad"])
+                parts.append(("Kumanda kopyası: " if s.get("mirror") else "Sanal kumanda: ") + s["vpad"])
             if s["hid"]:
                 parts.append("Kumanda gizli")
             self.lbl_state.configure(text="  ·  ".join(parts))

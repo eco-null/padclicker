@@ -48,7 +48,7 @@ def input_name(inp):
     if kind == "mouse":
         return winapi.MOUSE_NAMES.get(code, f"Fare {code}")
     if kind == "vpad":
-        return "Sanal kumanda " + VPAD_NAMES.get(code, str(code))
+        return "Kumanda " + VPAD_NAMES.get(code, str(code))
     return winapi.key_name(code)
 
 
@@ -76,7 +76,7 @@ ACTIVATORS_SHORT = {"press": "Basınca", "release": "Bırakınca", "double": "Ç
                     "triple": "Üç basınca", "long": "Uzun basınca", "hold": "Basılıyken", "toggle": "Aç / kapat"}
 HOLD_ACTIVATORS = ("hold", "toggle")  # turbo and holding only make sense for these
 ACTION_TYPES = {"key": "Klavye tuşu", "mouse": "Fare tuşu veya tıklama", "macro": "Makro (tuş dizisi)",
-                "vpad": "Sanal kumanda tuşu", "shift": "Katman değiştir (Shift)", "profile": "Profil değiştir",
+                "vpad": "Kumanda tuşu (oyuna gönder)", "shift": "Katman değiştir (Shift)", "profile": "Profil değiştir",
                 "launch": "Uygulama başlat", "radial": "Dairesel menü",
                 "none": "Hiçbir şey yapma (tuşu devre dışı bırak)"}
 SHIFT_MODES = {"hold": "Basılıyken etkin", "toggle": "Her basışta aç / kapat", "jump": "Kalıcı olarak geç"}
@@ -94,7 +94,7 @@ ANALOG_COMBOS = {"ls": ["mouse", "vpad_ls", "vpad_rs", "flick", "scroll"],
                  "lt": ["vpad_lt", "vpad_rt"], "rt": ["vpad_rt", "vpad_lt"],
                  "gyro": ["mouse", "vpad_rs", "vpad_ls"], "touchpad": ["mouse"],
                  "mouse": ["vpad_rs", "vpad_ls"]}
-VPAD_KINDS = {"none": "Kapalı", "x360": "Xbox 360", "ds4": "DualShock 4"}
+VPAD_KINDS = {"none": "Otomatik", "x360": "Xbox 360", "ds4": "DualShock 4"}
 THEMES = {"system": "Sistem ayarı", "dark": "Koyu", "light": "Açık"}
 TRIGGER_EFFECTS = {"off": "Kapalı", "resist": "Sabit direnç", "vibrate": "Titreşimli direnç"}
 
@@ -262,6 +262,22 @@ def valid_profile(p):
     return out
 
 
+def _action_uses_vpad(a):
+    if a["type"] == "vpad":
+        return True
+    if a["type"] == "macro":
+        return any((s.get("input") or {}).get("kind") == "vpad" for s in a["steps"])
+    if a["type"] == "radial":
+        return any(_action_uses_vpad(it["action"]) for it in a["items"])
+    return False
+
+
+def uses_vpad(profile):
+    """True when a mapping or analog mapping of the profile sends virtual controller input."""
+    return (any(_action_uses_vpad(m["action"]) for m in profile["mappings"])
+            or any(a["target"].startswith("vpad") for a in profile["analog"]))
+
+
 def valid_settings(s):
     out = copy.deepcopy(DEFAULT_SETTINGS)
     if not isinstance(s, dict):
@@ -357,7 +373,7 @@ def action_name(a):
     if t == "macro":
         return f"Makro · {len(a['steps'])} adım"
     if t == "vpad":
-        return "Sanal kumanda: " + VPAD_NAMES[a["control"]]
+        return "Kumanda tuşu: " + VPAD_NAMES[a["control"]]
     if t == "shift":
         if a["mode"] == "jump":
             return f"{LAYERS[a['layer']]} katmanına geç"

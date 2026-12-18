@@ -230,7 +230,7 @@ class ActionEditor(ttk.Frame):
         self.v_vstep = tk.StringVar(value=model.VPAD_NAMES["a"])
         ttk.Combobox(r, textvariable=self.v_vstep, state="readonly", width=22,
                      values=[model.VPAD_NAMES[c] for c in model.VPAD_CONTROLS]).pack(side="left", padx=(0, 4))
-        ttk.Button(r, text="Sanal kumanda tuşu ekle", command=self._add_vpad_step).pack(side="left")
+        ttk.Button(r, text="Kumanda tuşu ekle", command=self._add_vpad_step).pack(side="left")
         r = row(f, pady=(6, 0))
         self.v_wait = tk.StringVar(value="100")
         ttk.Spinbox(r, textvariable=self.v_wait, from_=1, to=60000, increment=50, width=7).pack(side="left")
@@ -249,7 +249,7 @@ class ActionEditor(ttk.Frame):
         self.v_vpad = tk.StringVar(value=model.VPAD_NAMES[a.get("control", "a")])
         ttk.Combobox(f, textvariable=self.v_vpad, state="readonly", width=26,
                      values=[model.VPAD_NAMES[c] for c in model.VPAD_CONTROLS]).pack(anchor="w")
-        hint(f, "Profil ayarlarında sanal kumanda açık olmalı.", pady=(8, 0))
+        hint(f, "Tuş, bağlı kumandanın bir kopyası üzerinden oyuna gider. Oyunun tek kumanda görmesi için HidHide gerekir (Ayarlar > Sürücüler).", wrap=400, pady=(8, 0))
 
         # layer
         f = self.frames["shift"] = ttk.Frame(self.body, style="Card.TFrame")
@@ -781,7 +781,7 @@ class AnalogDialog(Dialog):
         tgt = _inv(model.ANALOG_TARGETS, self.v_tgt.get())
         text = ""
         if tgt.startswith("vpad"):
-            text = "Profil ayarlarında sanal kumanda açık olmalı."
+            text = "Bağlı kumandanın bir kopyası üzerinden oyuna gider."
         elif tgt == "flick":
             text = "Çubuğu ittiğin yöne anında döner. 360° için gereken fare hareketi Ayarlar'dan ayarlanır."
         if src == "mouse":
